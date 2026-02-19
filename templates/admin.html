@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-4">
+    <div class="border-b border-gray-200">
+        <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+            <button onclick="switchTab('dashboard')" id="tab-dashboard"
+                class="border-green-500 text-green-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                Dashboard
+            </button>
+            <button onclick="switchTab('users')" id="tab-users"
+                class="border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                User Management
+            </button>
+        </nav>
+    </div>
+</div>
+
+<!-- Tab Panel: Dashboard -->
+<div id="panel-dashboard" class="grid grid-cols-1 md:grid-cols-2 gap-8 h-[calc(100vh-220px)]">
+
+    <!-- Left Column: Access Logs -->
+    <div class="bg-white p-6 rounded shadow border-t-4 border-blue-600 flex flex-col h-full overflow-hidden">
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-2xl font-bold text-gray-700">Live Access Logs</h2>
+            <button onclick="exportTableToCSV('access_logs.csv')"
+                class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 text-sm">
+                Export to CSV
+            </button>
+        </div>
+        <div class="overflow-y-auto flex-grow">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="p-3 border-b">Time</th>
+                        <th class="p-3 border-b">Plate</th>
+                        <th class="p-3 border-b">Location</th>
+                        <th class="p-3 border-b">Scanned By</th>
+                        <th class="p-3 border-b">Action</th>
+                        <th class="p-3 border-b">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="logsTableBody">
+                    {% for log in logs %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-2 border-b">{{ log.timestamp.strftime('%H:%M:%S') }}</td>
+                        <td class="p-2 border-b font-mono font-bold">{{ log.plate }}</td>
+                        <td class="p-2 border-b">
+                            <span
+                                class="px-2 py-1 rounded text-xs text-white {% if log.location == 'INSIDE' %}bg-green-500{% elif log.location == 'OUTSIDE' %}bg-red-500{% else %}bg-gray-400{% endif %}">
+                                {{ log.location }}
+                            </span>
+                        </td>
+                        <td class="p-2 border-b text-sm text-gray-600">{{ log.guard_username }}</td>
+                        <td class="p-2 border-b">{{ log.action }}</td>
+                        <td class="p-2 border-b">
+                            <span
+                                class="px-2 py-1 rounded text-xs text-white {% if log.status == 'AUTHORIZED' %}bg-green-500{% else %}bg-red-500{% endif %}">
+                                {{ log.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Right Column: Registered Vehicles -->
+    <div class="bg-white p-6 rounded shadow border-t-4 border-yellow-500 flex flex-col h-full overflow-hidden">
+        <h2 class="text-2xl font-bold text-gray-700 mb-4">Registered Vehicles ({{ vehicles|length }})</h2>
+        <input type="text" id="vehicleSearch" placeholder="Search plate or owner..."
+            class="w-full p-2 border rounded mb-4">
+
+        <div class="overflow-y-auto flex-grow">
+            <table class="w-full text-left border-collapse" id="vehiclesTable">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="p-3 border-b">Plate</th>
+                        <th class="p-3 border-b">Owner</th>
+                        <th class="p-3 border-b">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in vehicles %}
+                    <tr class="hover:bg-gray-50 vehicle-row">
+                        <td class="p-2 border-b font-mono font-bold">{{ v.vehicle.plate_number }}</td>
+                        <td class="p-2 border-b">{{ v.owner.full_name }}</td>
+                        <td class="p-2 border-b">
+                            <span
+                                class="px-2 py-1 rounded text-xs text-white {% if v.status == 'Active' %}bg-green-500{% else %}bg-gray-500{% endif %}">
+                                {{ v.status }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tab Panel: User Management -->
+<div id="panel-users" class="hidden h-[calc(100vh-220px)] grid grid-cols-1 md:grid-cols-2 gap-8">
+
+    <!-- Create User Form -->
+    <div class="bg-white p-6 rounded shadow border-t-4 border-green-600">
+        <h2 class="text-2xl font-bold text-gray-700 mb-6">Create New Guard</h2>
+
+        <!-- URL Params Messages -->
+        <div id="msg-container"></div>
+
+        <form action="/admin/create_user" method="POST" class="space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Full Name</label>
+                    <input type="text" name="full_name" required
+                        class="mt-1 block w-full p-2 border border-gray-300 rounded shadow-sm focus:ring-green-500 focus:border-green-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Contact Number</label>
+                    <input type="text" name="contact_number" required
+                        class="mt-1 block w-full p-2 border border-gray-300 rounded shadow-sm focus:ring-green-500 focus:border-green-500">
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Username</label>
+                <input type="text" name="username" required
+                    class="mt-1 block w-full p-2 border border-gray-300 rounded shadow-sm focus:ring-green-500 focus:border-green-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700">Password</label>
+                <input type="password" name="password" required
+                    class="mt-1 block w-full p-2 border border-gray-300 rounded shadow-sm focus:ring-green-500 focus:border-green-500">
+            </div>
+            <button type="submit" class="w-full bg-green-700 text-white py-2 px-4 rounded hover:bg-green-800">
+                Create Account
+            </button>
+        </form>
+    </div>
+
+    <!-- User List -->
+    <div class="bg-white p-6 rounded shadow border-t-4 border-gray-600 flex flex-col h-full overflow-hidden">
+        <h2 class="text-2xl font-bold text-gray-700 mb-4">Existing Users</h2>
+        <div class="overflow-y-auto flex-grow">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-100">
+                        <th class="p-3 border-b">Name</th>
+                        <th class="p-3 border-b">Username</th>
+                        <th class="p-3 border-b">Contact</th>
+                        <th class="p-3 border-b">Role</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="p-2 border-b font-medium">{{ u.full_name }}</td>
+                        <td class="p-2 border-b text-gray-600">{{ u.username }}</td>
+                        <td class="p-2 border-b text-gray-600">{{ u.contact_number }}</td>
+                        <td class="p-2 border-b">
+                            <span
+                                class="px-2 py-1 rounded text-xs text-white {% if u.role == 'admin' %}bg-purple-600{% else %}bg-blue-600{% endif %}">
+                                {{ u.role|upper }}
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tab Switching Logic
+    function switchTab(tabName) {
+        // Reset Tabs
+        document.getElementById('tab-dashboard').className = "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm";
+        document.getElementById('tab-users').className = "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm";
+
+        // Hide Panels
+        document.getElementById('panel-dashboard').classList.add('hidden');
+        document.getElementById('panel-users').classList.add('hidden');
+
+        // Activate Selected
+        document.getElementById('tab-' + tabName).className = "border-green-500 text-green-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm";
+        document.getElementById('panel-' + tabName).classList.remove('hidden');
+    }
+
+    // Check URL params for messages
+    const urlParams = new URLSearchParams(window.location.search);
+    const msgContainer = document.getElementById('msg-container');
+
+    if (urlParams.get('success') === 'UserCreated') {
+        msgContainer.innerHTML = '<div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4">Guard account created successfully!</div>';
+        // Switch to users tab to show success
+        switchTab('users');
+    } else if (urlParams.get('error') === 'UserExists') {
+        msgContainer.innerHTML = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4">Username already taken!</div>';
+        switchTab('users');
+    }
+
+    const tbody = document.getElementById('logsTableBody');
+
+    // Auto-refresh logs via API (No page reload)
+    async function fetchLogs() {
+        try {
+            const response = await fetch('/admin/api/logs');
+            if (!response.ok) return;
+
+            const logs = await response.json();
+
+            let html = '';
+
+            logs.forEach(log => {
+                // Parse Timestamp
+                const dateObj = new Date(log.timestamp);
+                const timeStr = dateObj.toLocaleTimeString('en-US', { hour12: false });
+
+                // Status Badge Color
+                const badgeClass = log.status === 'AUTHORIZED' ? 'bg-green-500' : 'bg-red-500';
+
+                // Location Badge Color
+                let locBadgeClass = 'bg-gray-400';
+                if (log.location === 'INSIDE') locBadgeClass = 'bg-green-500';
+                else if (log.location === 'OUTSIDE') locBadgeClass = 'bg-red-500';
+
+                // Safety check for null guard_username
+                const guardName = log.guard_username || 'System';
+                const location = log.location || '';
+
+                html += `
+                    <tr class="hover:bg-gray-50 transition duration-150 ease-in-out">
+                        <td class="p-2 border-b">${timeStr}</td>
+                        <td class="p-2 border-b font-mono font-bold">${log.plate}</td>
+                        <td class="p-2 border-b">
+                            <span class="px-2 py-1 rounded text-xs text-white ${locBadgeClass}">
+                                ${location}
+                            </span>
+                        </td>
+                        <td class="p-2 border-b text-sm text-gray-600">${guardName}</td>
+                        <td class="p-2 border-b">${log.action}</td>
+                        <td class="p-2 border-b">
+                            <span class="px-2 py-1 rounded text-xs text-white ${badgeClass}">
+                                ${log.status}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            // Only update if content changed
+            if (tbody.innerHTML !== html) {
+                tbody.innerHTML = html;
+            }
+
+        } catch (error) {
+            console.error("Failed to fetch logs:", error);
+        }
+    }
+
+    // Poll every 3 seconds (Balanced for performance)
+    setInterval(fetchLogs, 3000);
+    // Initial fetch to ensure data is fresh
+    fetchLogs();
+
+    // Filter Vehicles
+    document.getElementById('vehicleSearch').addEventListener('keyup', function () {
+        let filter = this.value.toUpperCase();
+        let rows = document.querySelectorAll('.vehicle-row');
+        rows.forEach(row => {
+            let text = row.innerText.toUpperCase();
+            row.style.display = text.includes(filter) ? '' : 'none';
+        });
+    });
+
+    // CSV Export
+    function exportTableToCSV(filename) {
+        let csv = [];
+        let rows = document.querySelectorAll("#logsTableBody tr");
+
+        // Header
+        csv.push("Time,Plate,Location,Scanned By,Action,Status");
+
+        for (let i = 0; i < rows.length; i++) {
+            let row = [], cols = rows[i].querySelectorAll("td");
+            if (cols.length > 0) {
+                let time = cols[0].innerText;
+                let plate = cols[1].innerText;
+                let location = cols[2].innerText;
+                let guard = cols[3].innerText;
+                let action = cols[4].innerText;
+                let status = cols[5].innerText;
+                csv.push([time, plate, location, guard, action, status].join(","));
+            }
+        }
+
+        downloadCSV(csv.join("\n"), filename);
+    }
+
+    function downloadCSV(csv, filename) {
+        let csvFile;
+        let downloadLink;
+        csvFile = new Blob([csv], { type: "text/csv" });
+        downloadLink = document.createElement("a");
+        downloadLink.download = filename;
+        downloadLink.href = window.URL.createObjectURL(csvFile);
+        downloadLink.style.display = "none";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+    }
+</script>
+{% endblock %}

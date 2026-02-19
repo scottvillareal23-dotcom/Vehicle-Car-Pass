@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="flex flex-col items-center justify-center h-full">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div
+            class="bg-white rounded-lg shadow-lg overflow-hidden border-t-8 {% if access_granted == True %}border-green-600{% elif access_granted == False %}border-red-600{% else %}border-gray-400{% endif %}">
+            <div class="p-8">
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h1 class="text-3xl font-bold text-gray-800">Vehicle Scanner</h1>
+                        <p class="text-gray-500">Welcome on duty, <span class="font-semibold text-green-700"> Officer {{
+                                user.full_name or user.username }}</span></p>
+                    </div>
+                    <div class="flex items-center bg-gray-200 rounded-lg p-1">
+                        <!-- Mode Toggle -->
+                        <button type="button" onclick="setMode('ENTRY')" id="btn-entry"
+                            class="px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 shadow-sm bg-white text-green-700">ENTRY</button>
+                        <button type="button" onclick="setMode('EXIT')" id="btn-exit"
+                            class="px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 text-gray-500 hover:text-gray-700">EXIT</button>
+                    </div>
+                </div>
+
+                <!-- Flash Message Area -->
+                {% if message %}
+                <div
+                    class="mb-8 p-6 rounded text-center {% if access_granted %}bg-green-100 text-green-800{% else %}bg-red-100 text-red-800{% endif %}">
+                    <h1 class="text-4xl font-extrabold">{{ message }}</h1>
+                    {% if vehicle %}
+                    <div class="mt-4 text-left">
+                        <p class="text-xl"><strong>Plate:</strong> {{ vehicle.vehicle.plate_number }}</p>
+                        <p class="text-lg"><strong>Owner:</strong> {{ vehicle.owner.full_name }}</p>
+                        <p class="text-lg"><strong>Details:</strong> {{ vehicle.vehicle.color }} {{ vehicle.vehicle.type
+                            }}</p>
+                    </div>
+                    {% endif %}
+
+                    {% if not access_granted and plate_number %}
+                    <p class="mt-4 text-xl">Plate: {{ plate_number }}</p>
+                    <script>
+                        // Simple beep function
+                        {
+                            const AudioContext = window.AudioContext || window.webkitAudioContext;
+                            const audioCtx = new AudioContext();
+                            const oscillator = audioCtx.createOscillator();
+                            const gainNode = audioCtx.createGain();
+                            oscillator.connect(gainNode);
+                            gainNode.connect(audioCtx.destination);
+                            oscillator.type = 'square';
+                            oscillator.frequency.value = 440;
+                            gainNode.gain.value = 0.1;
+                            oscillator.start();
+                            setTimeout(() => oscillator.stop(), 500);
+                        }
+                    </script>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Scanner Input Form -->
+                <form action="/guard" method="post" class="w-full">
+                    <input type="hidden" name="mode" id="modeInput" value="{{ mode or 'ENTRY' }}">
+                    <input type="text" name="plate_number" id="scannerInput"
+                        class="w-full text-center text-4xl p-4 border-2 border-gray-300 rounded focus:border-blue-500 focus:outline-none uppercase"
+                        placeholder="SCAN BARCODE HERE" autofocus autocomplete="off">
+                </form>
+
+                <p class="text-center text-gray-500 mt-4">
+                    Scanner is ready. Cursor locked to input.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const input = document.getElementById('scannerInput');
+    let scanTimeout;
+
+    // Robust Focus: Keep focus on input always
+    const maintainFocus = () => {
+        if (document.activeElement !== input) input.focus();
+    };
+    document.addEventListener('click', maintainFocus);
+    window.onload = maintainFocus;
+    input.addEventListener('blur', () => setTimeout(maintainFocus, 10));
+
+    // Smart Input Handler
+    document.addEventListener('keydown', (e) => {
+        // 1. Block Control/Alt keys (noise protection)
+        if (e.ctrlKey || e.altKey) {
+            e.preventDefault();
+            return;
+        }
+
+        // 2. Clear any existing submit timer (user/scanner is still typing)
+        clearTimeout(scanTimeout);
+
+        // 3. Handle Enter/Tab specifically
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault(); // Stop default immediate submit
+
+            // Only submit if we have content (Ignore premature Enter)
+            if (input.value.trim().length > 2) {
+                document.querySelector('form').submit();
+            }
+            return;
+        }
+
+        // 4. Capture stray keys if focus was lost
+        if (document.activeElement !== input && e.key.length === 1) {
+            input.value += e.key;
+            e.preventDefault();
+        }
+
+        // 5. Timer-based Auto-Submit (Fallback for missing Enter or weird terminators)
+        // If typing stops for 200ms and we have text, assume scan is done.
+        scanTimeout = setTimeout(() => {
+            if (input.value.trim().length > 2) {
+                document.querySelector('form').submit();
+            }
+        }, 200);
+    });
+    // Mode Switching Logic
+    function setMode(mode) {
+        document.getElementById('modeInput').value = mode;
+
+        const btnEntry = document.getElementById('btn-entry');
+        const btnExit = document.getElementById('btn-exit');
+        const input = document.getElementById('scannerInput');
+
+        if (mode === 'ENTRY') {
+            btnEntry.className = "px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 shadow-sm bg-white text-green-700";
+            btnExit.className = "px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 text-gray-500 hover:text-gray-700";
+            input.classList.remove('focus:border-red-500');
+            input.classList.add('focus:border-blue-500');
+        } else {
+            btnExit.className = "px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 shadow-sm bg-white text-red-600";
+            btnEntry.className = "px-6 py-2 rounded-md text-sm font-bold transition-all duration-200 text-gray-500 hover:text-gray-700";
+            input.classList.remove('focus:border-blue-500');
+            input.classList.add('focus:border-red-500'); // Visual cue for exit
+        }
+
+        // Re-focus scanner
+        maintainFocus();
+    }
+
+    // Initialize state on load based on server value
+    window.addEventListener('DOMContentLoaded', () => {
+        const currentMode = document.getElementById('modeInput').value;
+        setMode(currentMode);
+    });
+</script>
+{% endblock %}

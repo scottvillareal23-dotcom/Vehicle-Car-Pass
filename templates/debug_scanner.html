@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mx-auto p-4">
+    <h1 class="text-2xl font-bold mb-4">Scanner Debugger</h1>
+    <p class="mb-4">Click anywhere on this page and scan a barcode. The table below will show exactly what keys the
+        computer is receiving.</p>
+
+    <div class="mb-4">
+        <input type="text" placeholder="Focus test field" class="p-2 border rounded w-full">
+    </div>
+
+    <div class="bg-gray-100 p-4 rounded shadow h-96 overflow-y-auto font-mono text-sm">
+        <table class="w-full text-left">
+            <thead>
+                <tr class="border-b border-gray-300">
+                    <th class="p-2">Event</th>
+                    <th class="p-2">Key</th>
+                    <th class="p-2">Code</th>
+                    <th class="p-2">KeyCode</th>
+                    <th class="p-2">Modifiers</th>
+                </tr>
+            </thead>
+            <tbody id="logBody">
+            </tbody>
+        </table>
+    </div>
+
+    <button onclick="document.getElementById('logBody').innerHTML = ''"
+        class="mt-4 bg-red-500 text-white px-4 py-2 rounded">Clear Log</button>
+</div>
+
+<script>
+    function logEvent(event) {
+        event.preventDefault(); // Stop standard behavior to see what's happening
+
+        const row = document.createElement('tr');
+        row.className = "border-b border-gray-200 hover:bg-white";
+
+        let modifiers = [];
+        if (event.ctrlKey) modifiers.push("Ctrl");
+        if (event.shiftKey) modifiers.push("Shift");
+        if (event.altKey) modifiers.push("Alt");
+        if (event.metaKey) modifiers.push("Meta");
+
+        row.innerHTML = `
+            <td class="p-1">${event.type}</td>
+            <td class="p-1 font-bold text-blue-600">${event.key === ' ' ? '(Space)' : event.key}</td>
+            <td class="p-1">${event.code}</td>
+            <td class="p-1">${event.keyCode}</td>
+            <td class="p-1 text-red-500">${modifiers.join('+')}</td>
+        `;
+
+        const tbody = document.getElementById('logBody');
+        tbody.insertBefore(row, tbody.firstChild);
+
+        console.log(event);
+    }
+
+    document.addEventListener('keydown', logEvent);
+    // document.addEventListener('keypress', logEvent);
+    // document.addEventListener('keyup', logEvent);
+</script>
+{% endblock %}
